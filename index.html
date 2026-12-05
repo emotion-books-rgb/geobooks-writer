@@ -419,18 +419,16 @@
         <label>도서명 *</label>
         <input type="text" id="b-title" placeholder="도서 제목">
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>저자</label>
-          <select id="b-author"></select>
-        </div>
-        <div class="form-group">
-          <label>진행 단계</label>
-          <select id="b-stage">
-            <option>기획</option><option>집필</option><option>편집</option>
-            <option>디자인</option><option>인쇄</option><option>출판</option>
-          </select>
-        </div>
+      <div class="form-group">
+        <label>저자 <span style="color:var(--text-muted);font-weight:400">(복수 선택 가능)</span></label>
+        <div id="b-author-checks" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;min-height:42px;"></div>
+      </div>
+      <div class="form-group">
+        <label>진행 단계</label>
+        <select id="b-stage">
+          <option>기획</option><option>집필</option><option>편집</option>
+          <option>디자인</option><option>인쇄</option><option>출판</option>
+        </select>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -557,7 +555,7 @@ function openDetail(id) {
   document.getElementById('dp-royalty').textContent = a.royalty ? a.royalty+'%' : '—';
   document.getElementById('dp-memo').textContent = a.memo||'—';
 
-  const books = data.books.filter(b=>b.authorId===id);
+  const books = data.books.filter(b=>(b.authorIds&&b.authorIds.includes(id))||(b.authorId===id));
   const stages = ['기획','집필','편집','디자인','인쇄','출판'];
   document.getElementById('dp-books').innerHTML = books.length
     ? books.map(b=>`<div class="book-item">
@@ -639,8 +637,9 @@ function renderBooks() {
   const stageOrder = ['기획','집필','편집','디자인','인쇄','출판'];
 
   let list = data.books.filter(b => {
-    const a = data.authors.find(x=>x.id===b.authorId);
-    const match = !q || b.title.toLowerCase().includes(q) || (a&&a.name.toLowerCase().includes(q));
+    const ids = b.authorIds && b.authorIds.length ? b.authorIds : (b.authorId ? [b.authorId] : []);
+    const authorMatch = ids.some(id => { const a = data.authors.find(x=>x.id===id); return a && a.name.toLowerCase().includes(q); });
+    const match = !q || b.title.toLowerCase().includes(q) || authorMatch;
     const stageOk = !sf || b.stage===sf;
     return match && stageOk;
   });
@@ -650,7 +649,8 @@ function renderBooks() {
     grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>도서가 없습니다</p></div>`; return;
   }
   grid.innerHTML = list.map(b => {
-    const a = data.authors.find(x=>x.id===b.authorId);
+    const ids = b.authorIds && b.authorIds.length ? b.authorIds : (b.authorId ? [b.authorId] : []);
+    const authorNames = ids.map(id => { const a = data.authors.find(x=>x.id===id); return a ? esc(a.name) : null; }).filter(Boolean).join(', ') || '저자 미상';
     const pct = b.progress||0;
     return `<div class="book-card">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
@@ -660,7 +660,7 @@ function renderBooks() {
           <button onclick="deleteBook('${b.id}')" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1;padding:0 2px;" title="삭제">✕</button>
         </div>
       </div>
-      <div class="book-card-author">${a ? esc(a.name) : '저자 미상'}</div>
+      <div class="book-card-author">${authorNames}</div>
       <div class="book-card-meta">
         <span class="badge badge-active">${esc(b.stage)}</span>
         <span style="font-size:12px;color:var(--text-muted)">${b.pubDate||''}</span>
@@ -671,20 +671,34 @@ function renderBooks() {
   }).join('');
 }
 
+function renderAuthorChecks(selectedIds) {
+  const wrap = document.getElementById('b-author-checks');
+  if (!data.authors.length) { wrap.innerHTML = '<span style="color:var(--text-muted);font-size:13px">등록된 저자 없음</span>'; return; }
+  wrap.innerHTML = data.authors.map(a => {
+    const checked = selectedIds && selectedIds.includes(a.id) ? 'checked' : '';
+    return `<label style="display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg)">
+      <input type="checkbox" value="${a.id}" ${checked} style="width:auto;padding:0;border:none"> ${esc(a.name)}
+    </label>`;
+  }).join('');
+}
+
+function getCheckedAuthors() {
+  return [...document.querySelectorAll('#b-author-checks input:checked')].map(el=>el.value);
+}
+
 function openBookModal(editId) {
-  const sel = document.getElementById('b-author');
-  sel.innerHTML = data.authors.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
   if (editId) {
     const b = data.books.find(x=>x.id===editId);
     if (!b) return;
     document.getElementById('book-modal').querySelector('h2').textContent = '도서 수정';
     document.getElementById('edit-book-id').value = editId;
     document.getElementById('b-title').value = b.title;
-    document.getElementById('b-author').value = b.authorId;
     document.getElementById('b-stage').value = b.stage;
     document.getElementById('b-progress').value = b.progress||0;
     document.getElementById('b-pub-date').value = b.pubDate||'';
     document.getElementById('b-memo').value = b.memo||'';
+    const ids = b.authorIds || (b.authorId ? [b.authorId] : []);
+    renderAuthorChecks(ids);
   } else {
     document.getElementById('book-modal').querySelector('h2').textContent = '도서 등록';
     document.getElementById('edit-book-id').value='';
@@ -693,6 +707,7 @@ function openBookModal(editId) {
     document.getElementById('b-progress').value='0';
     document.getElementById('b-pub-date').value='';
     document.getElementById('b-memo').value='';
+    renderAuthorChecks([]);
   }
   document.getElementById('book-modal').classList.add('open');
 }
@@ -709,9 +724,11 @@ function deleteBook(id) {
 function saveBook() {
   const title = document.getElementById('b-title').value.trim();
   if (!title) { alert('도서명을 입력해주세요.'); return; }
+  const authorIds = getCheckedAuthors();
   const obj = {
     title,
-    authorId: document.getElementById('b-author').value,
+    authorIds,
+    authorId: authorIds[0]||'',  // 하위 호환
     stage: document.getElementById('b-stage').value,
     progress: parseInt(document.getElementById('b-progress').value)||0,
     pubDate: document.getElementById('b-pub-date').value,
