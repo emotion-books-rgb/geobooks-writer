@@ -651,10 +651,12 @@ function renderBooks() {
   }
   grid.innerHTML = list.map(b => {
     const a = data.authors.find(x=>x.id===b.authorId);
-    const stageIdx = stageOrder.indexOf(b.stage);
     const pct = b.progress||0;
     return `<div class="book-card">
-      <div class="book-card-title">${esc(b.title)}</div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div class="book-card-title">${esc(b.title)}</div>
+        <button onclick="deleteBook('${b.id}')" style="flex-shrink:0;background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;line-height:1;padding:0 2px;" title="삭제">✕</button>
+      </div>
       <div class="book-card-author">${a ? esc(a.name) : '저자 미상'}</div>
       <div class="book-card-meta">
         <span class="badge badge-active">${esc(b.stage)}</span>
@@ -678,6 +680,14 @@ function openBookModal() {
   document.getElementById('book-modal').classList.add('open');
 }
 function closeBookModal() { document.getElementById('book-modal').classList.remove('open'); }
+
+function deleteBook(id) {
+  const b = data.books.find(x=>x.id===id);
+  if (!b) return;
+  if (!confirm(`"${b.title}" 도서를 삭제하시겠습니까?`)) return;
+  data.books = data.books.filter(x=>x.id!==id);
+  save(); renderBooks(); updateStats();
+}
 
 function saveBook() {
   const title = document.getElementById('b-title').value.trim();
