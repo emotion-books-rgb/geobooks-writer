@@ -25,7 +25,7 @@
     /* Layout */
     .app { display: flex; min-height: 100vh; }
     .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 24px 0; display: flex; flex-direction: column; position: fixed; height: 100vh; }
-    .main { margin-left: 220px; flex: 1; padding: 32px; }
+    .main { margin-left: 220px; flex: 1; min-width: 0; padding: 32px; }
 
     /* Sidebar */
     .logo { padding: 0 20px 24px; border-bottom: 1px solid var(--border); }
@@ -187,10 +187,24 @@
     .upcoming-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #fee2e2; color: #dc2626; font-weight: 500; }
 
     @media (max-width: 768px) {
-      .sidebar { display: none; }
-      .main { margin-left: 0; padding: 16px; }
-      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      /* 모바일: 메뉴를 화면 아래 탭 바로 표시 (가로 스크롤) */
+      .sidebar { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: auto; flex-direction: row; align-items: stretch; padding: 0; border-right: none; border-top: 1px solid var(--border); z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
+      .sidebar .logo, .sidebar .sync-status { display: none !important; }
+      .nav { display: flex; flex-direction: row; gap: 2px; padding: 6px; overflow-x: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+      .nav-item { flex-direction: column; justify-content: center; gap: 3px; width: auto; min-width: 66px; padding: 6px 10px; font-size: 11px; white-space: nowrap; text-align: center; }
+      .logout-btn { margin: 6px 8px 6px 0; padding: 6px 10px; font-size: 12px; flex-shrink: 0; align-self: center; white-space: nowrap; }
+      .main { margin-left: 0; padding: 16px 12px 90px; }
+      .page-header { flex-wrap: wrap; gap: 10px; }
+      .toolbar { flex-wrap: wrap; }
+      .table-wrap { overflow-x: auto; }
+      .table-wrap table { min-width: 560px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr) !important; }
       .detail-grid { grid-template-columns: 1fr 1fr; }
+      .detail-header { flex-wrap: wrap; gap: 10px; }
+      .form-row { grid-template-columns: 1fr; gap: 0; }
+      .cal-cell { min-height: 56px; padding: 3px; }
+      .cal-event { font-size: 10px; padding: 1px 3px; }
+      .meeting-item { flex-wrap: wrap; }
     }
   </style>
 </head>
