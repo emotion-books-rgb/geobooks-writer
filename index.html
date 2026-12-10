@@ -132,6 +132,11 @@
     /* Contract page */
     .contract-list { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 
+    /* Published by year */
+    .year-group { margin-bottom: 28px; }
+    .year-title { font-size: 17px; font-weight: 700; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+    .year-count { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+
     /* Login */
     .login-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
     .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 36px 32px; width: 380px; max-width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.06); }
@@ -227,6 +232,10 @@
       <button class="nav-item" onclick="showSection('books')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         도서 현황
+      </button>
+      <button class="nav-item" onclick="showSection('published')">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        출간완료도서
       </button>
       <button class="nav-item" onclick="showSection('contracts')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -370,10 +379,23 @@
           <option value="편집">편집</option>
           <option value="디자인">디자인</option>
           <option value="인쇄">인쇄</option>
-          <option value="출판">출판</option>
         </select>
       </div>
       <div class="books-grid" id="books-grid"></div>
+    </section>
+
+    <!-- 출간완료도서 -->
+    <section id="sec-published" class="section">
+      <div class="page-header">
+        <div class="page-title">출간완료도서 <span style="font-size:14px;font-weight:500;color:var(--text-muted)">총 <span id="pub-total">0</span>권</span></div>
+      </div>
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="14" height="14" fill="none" stroke="#94a3b8" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="pub-search" placeholder="도서명, 저자, 편집담당 검색…" oninput="renderPublished()">
+        </div>
+      </div>
+      <div id="published-wrap"></div>
     </section>
 
     <!-- 계약 관리 -->
@@ -672,6 +694,7 @@ function showSection(id) {
   event.currentTarget.classList.add('active');
   if (id === 'authors') renderAuthors();
   if (id === 'books') renderBooks();
+  if (id === 'published') renderPublished();
   if (id === 'contracts') renderContracts();
   if (id === 'schedule') renderSchedule();
   if (id === 'stats') renderStats();
@@ -822,14 +845,42 @@ function renderBooks() {
     const authorMatch = ids.some(id => { const a = data.authors.find(x=>x.id===id); return a && a.name.toLowerCase().includes(q); });
     const match = !q || b.title.toLowerCase().includes(q) || authorMatch || (b.editor||'').toLowerCase().includes(q);
     const stageOk = !sf || b.stage===sf;
-    return match && stageOk;
+    return match && stageOk && b.stage !== '출판';
   });
 
   const grid = document.getElementById('books-grid');
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>도서가 없습니다</p></div>`; return;
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>진행 중인 도서가 없습니다</p></div>`; return;
   }
-  grid.innerHTML = list.map(b => {
+  grid.innerHTML = list.map(bookCardHtml).join('');
+}
+
+// 출간완료도서: 연도별 정리
+function renderPublished() {
+  const q = (document.getElementById('pub-search').value||'').toLowerCase();
+  const list = data.books.filter(b => {
+    if (b.stage !== '출판') return false;
+    const ids = b.authorIds && b.authorIds.length ? b.authorIds : (b.authorId ? [b.authorId] : []);
+    const authorMatch = ids.some(id => { const a = data.authors.find(x=>x.id===id); return a && a.name.toLowerCase().includes(q); });
+    return !q || b.title.toLowerCase().includes(q) || authorMatch || (b.editor||'').toLowerCase().includes(q);
+  });
+  const wrap = document.getElementById('published-wrap');
+  document.getElementById('pub-total').textContent = data.books.filter(b=>b.stage==='출판').length;
+  if (!list.length) { wrap.innerHTML = '<div class="empty-state"><p>출간 완료된 도서가 없습니다</p></div>'; return; }
+  const groups = {};
+  list.forEach(b => { const y = (b.pubDate||'').slice(0,4) || '연도 미정'; (groups[y] = groups[y]||[]).push(b); });
+  const years = Object.keys(groups).sort((a,b) => (b==='연도 미정'?-1:a==='연도 미정'?1:b.localeCompare(a)));
+  wrap.innerHTML = years.map(y => {
+    const items = groups[y].sort((a,b)=>(b.pubDate||'').localeCompare(a.pubDate||''));
+    return `<div class="year-group">
+      <div class="year-title">${y}${/^\d+$/.test(y)?'년':''} <span class="year-count">${items.length}권</span></div>
+      <div class="books-grid">${items.map(bookCardHtml).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function bookCardHtml(b) {
+  {
     const ids = b.authorIds && b.authorIds.length ? b.authorIds : (b.authorId ? [b.authorId] : []);
     const authorNames = ids.map(id => { const a = data.authors.find(x=>x.id===id); return a ? esc(a.name) : null; }).filter(Boolean).join(', ') || '저자 미상';
     const pct = b.progress||0;
@@ -850,7 +901,7 @@ function renderBooks() {
       <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
       <div class="progress-label">${pct}% 완료</div>
     </div>`;
-  }).join('');
+  }
 }
 
 function renderAuthorChecks(selectedIds) {
@@ -902,7 +953,7 @@ function deleteBook(id) {
   if (!b) return;
   if (!confirm(`"${b.title}" 도서를 삭제하시겠습니까?`)) return;
   data.books = data.books.filter(x=>x.id!==id);
-  save(); renderBooks(); updateStats();
+  save(); renderBooks(); renderPublished(); updateStats();
 }
 
 function saveBook() {
@@ -919,6 +970,12 @@ function saveBook() {
     pubDate: document.getElementById('b-pub-date').value,
     memo: document.getElementById('b-memo').value.trim(),
   };
+  // 출판 단계가 되면 출간완료도서로 이동 (진행률 100%, 출간일 없으면 오늘 날짜)
+  const published = obj.stage === '출판';
+  if (published) {
+    obj.progress = 100;
+    if (!obj.pubDate) { const t = new Date(); obj.pubDate = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`; }
+  }
   const editId = document.getElementById('edit-book-id').value;
   if (editId) {
     const idx = data.books.findIndex(b=>b.id===editId);
@@ -926,7 +983,8 @@ function saveBook() {
   } else {
     data.books.push({ id:uid(), ...obj });
   }
-  save(); closeBookModal(); renderBooks();
+  save(); closeBookModal(); renderBooks(); renderPublished();
+  if (published) alert('출판 단계의 도서는 "출간완료도서" 메뉴로 이동되었습니다.');
 }
 
 // ── 계약 ──────────────────────────────────────────────────
