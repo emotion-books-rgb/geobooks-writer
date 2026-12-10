@@ -587,6 +587,10 @@
         <div id="b-author-checks" style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;min-height:42px;"></div>
       </div>
       <div class="form-group">
+        <label>편집담당자</label>
+        <input type="text" id="b-editor" placeholder="편집담당자 이름">
+      </div>
+      <div class="form-group">
         <label>진행 단계</label>
         <select id="b-stage">
           <option>기획</option><option>집필</option><option>편집</option>
@@ -803,7 +807,7 @@ function renderBooks() {
   let list = data.books.filter(b => {
     const ids = b.authorIds && b.authorIds.length ? b.authorIds : (b.authorId ? [b.authorId] : []);
     const authorMatch = ids.some(id => { const a = data.authors.find(x=>x.id===id); return a && a.name.toLowerCase().includes(q); });
-    const match = !q || b.title.toLowerCase().includes(q) || authorMatch;
+    const match = !q || b.title.toLowerCase().includes(q) || authorMatch || (b.editor||'').toLowerCase().includes(q);
     const stageOk = !sf || b.stage===sf;
     return match && stageOk;
   });
@@ -825,6 +829,7 @@ function renderBooks() {
         </div>
       </div>
       <div class="book-card-author">${authorNames}</div>
+      ${b.editor ? `<div style="font-size:12px;color:var(--text-muted);margin:-8px 0 10px">편집담당: ${esc(b.editor)}</div>` : ''}
       <div class="book-card-meta">
         <span class="badge badge-active">${esc(b.stage)}</span>
         <span style="font-size:12px;color:var(--text-muted)">${b.pubDate||''}</span>
@@ -857,6 +862,7 @@ function openBookModal(editId) {
     document.getElementById('book-modal').querySelector('h2').textContent = '도서 수정';
     document.getElementById('edit-book-id').value = editId;
     document.getElementById('b-title').value = b.title;
+    document.getElementById('b-editor').value = b.editor||'';
     document.getElementById('b-stage').value = b.stage;
     document.getElementById('b-progress').value = b.progress||0;
     document.getElementById('b-pub-date').value = b.pubDate||'';
@@ -867,6 +873,7 @@ function openBookModal(editId) {
     document.getElementById('book-modal').querySelector('h2').textContent = '도서 등록';
     document.getElementById('edit-book-id').value='';
     document.getElementById('b-title').value='';
+    document.getElementById('b-editor').value='';
     document.getElementById('b-stage').value='기획';
     document.getElementById('b-progress').value='0';
     document.getElementById('b-pub-date').value='';
@@ -893,6 +900,7 @@ function saveBook() {
     title,
     authorIds,
     authorId: authorIds[0]||'',  // 하위 호환
+    editor: document.getElementById('b-editor').value.trim(),
     stage: document.getElementById('b-stage').value,
     progress: parseInt(document.getElementById('b-progress').value)||0,
     pubDate: document.getElementById('b-pub-date').value,
