@@ -160,6 +160,11 @@
     .cal-cell:nth-child(7n+1) .cal-date { color: #ef4444; }
     .cal-cell:nth-child(7n) .cal-date { color: #3b82f6; }
     .cal-event { font-size: 11px; padding: 2px 5px; border-radius: 4px; margin-bottom: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-event.owner-kim { background: #dbeafe; color: #1d4ed8; }
+    .cal-event.owner-shin { background: #fce7f3; color: #be185d; }
+    .cal-event.owner-none { background: #f1f5f9; color: #475569; }
+    .cal-legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-muted); align-items: center; }
+    .cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
     .cal-event.type-meeting { background: #dbeafe; color: #1d4ed8; }
     .cal-event.type-deadline { background: #fef9c3; color: #854d0e; }
     .cal-event.type-call { background: #dcfce7; color: #15803d; }
@@ -407,6 +412,7 @@
       <div class="cal-wrap">
         <div class="cal-header">
           <div class="cal-title" id="cal-title"></div>
+          <div class="cal-legend"><span><i style="background:#3b82f6"></i>김</span><span><i style="background:#ec4899"></i>신</span></div>
           <div class="cal-nav">
             <button onclick="calMove(-1)">◀</button>
             <button onclick="calToday()">오늘</button>
@@ -465,6 +471,13 @@
           <label>시간</label>
           <input type="time" id="m-time">
         </div>
+      </div>
+      <div class="form-group">
+        <label>담당 (일정 주인)</label>
+        <select id="m-owner">
+          <option value="kim">김 (파란색)</option>
+          <option value="shin">신 (분홍색)</option>
+        </select>
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -998,7 +1011,7 @@ function renderSchedule() {
     const isToday = cellDate.getTime() === today.getTime();
     const dayMeetings = meetings.filter(m => m.date === dateStr);
     const eventsHtml = dayMeetings.map(m =>
-      `<div class="cal-event type-${m.type}" onclick="openMeetingModal('${m.id}')" title="${esc(m.title)}">${esc(m.time?m.time+' ':'')}${esc(m.title)}</div>`
+      `<div class="cal-event owner-${m.owner||'none'}" onclick="openMeetingModal('${m.id}')" title="${esc(m.title)}">${esc(m.time?m.time+' ':'')}${esc(m.title)}</div>`
     ).join('');
     const dateNum = cellDate.getDate();
     cells += `<div class="cal-cell${isOther?' other-month':''}${isToday?' today':''}">
@@ -1011,7 +1024,8 @@ function renderSchedule() {
   const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
   const upcoming = [...meetings].filter(m => m.date >= todayStr).sort((a,b) => (a.date+a.time) > (b.date+b.time) ? 1 : -1).slice(0, 10);
   const typeLabel = { meeting:'미팅', call:'통화', deadline:'마감', other:'기타' };
-  const typeColor = { meeting:'#3b82f6', call:'#16a34a', deadline:'#d97706', other:'#94a3b8' };
+  const ownerColor = { kim:'#3b82f6', shin:'#ec4899' };
+  const ownerName = { kim:'김', shin:'신' };
   const listEl = document.getElementById('meeting-list');
   if (!upcoming.length) {
     listEl.innerHTML = '<div class="empty-state"><p>다가오는 일정 없음</p></div>'; return;
@@ -1020,10 +1034,10 @@ function renderSchedule() {
     const author = m.authorId ? data.authors.find(a=>a.id===m.authorId) : null;
     const isUpcoming = m.date === todayStr;
     return `<div class="meeting-item">
-      <div class="meeting-dot" style="background:${typeColor[m.type]||'#94a3b8'}"></div>
+      <div class="meeting-dot" style="background:${ownerColor[m.owner]||'#94a3b8'}"></div>
       <div class="meeting-info">
         <div class="meeting-title">${esc(m.title)}${isUpcoming?` <span class="upcoming-badge">오늘</span>`:''}</div>
-        <div class="meeting-meta">${m.date}${m.time?' '+m.time:''} · ${typeLabel[m.type]||m.type}${author?' · '+esc(author.name):''}${m.location?' · '+esc(m.location):''}</div>
+        <div class="meeting-meta">${m.date}${m.time?' '+m.time:''}${ownerName[m.owner]?' · '+ownerName[m.owner]:''} · ${typeLabel[m.type]||m.type}${author?' · '+esc(author.name):''}${m.location?' · '+esc(m.location):''}</div>
       </div>
       <div class="meeting-actions">
         <button class="action-btn" onclick="openMeetingModal('${m.id}')">수정</button>
@@ -1043,6 +1057,7 @@ function openMeetingModal(editId) {
     document.getElementById('m-date').value = m.date;
     document.getElementById('m-time').value = m.time||'';
     document.getElementById('m-type').value = m.type;
+    document.getElementById('m-owner').value = m.owner||'kim';
     document.getElementById('m-location').value = m.location||'';
     document.getElementById('m-memo').value = m.memo||'';
     fillAuthorSelect(m.authorId||'');
@@ -1053,6 +1068,7 @@ function openMeetingModal(editId) {
     document.getElementById('m-date').value = new Date().toISOString().slice(0,10);
     document.getElementById('m-time').value = '';
     document.getElementById('m-type').value = 'meeting';
+    document.getElementById('m-owner').value = 'kim';
     document.getElementById('m-location').value = '';
     document.getElementById('m-memo').value = '';
     fillAuthorSelect('');
@@ -1076,6 +1092,7 @@ function saveMeeting() {
     title, date,
     time: document.getElementById('m-time').value,
     type: document.getElementById('m-type').value,
+    owner: document.getElementById('m-owner').value,
     authorId: document.getElementById('m-author').value,
     location: document.getElementById('m-location').value.trim(),
     memo: document.getElementById('m-memo').value.trim(),
