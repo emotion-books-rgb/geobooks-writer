@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로그인 정보 만들기</title>
+<style>
+  body { font-family: 'Pretendard','Apple SD Gothic Neo',sans-serif; background:#f8fafc; color:#1e293b; display:flex; justify-content:center; padding:40px 16px; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:32px; width:440px; max-width:100%; }
+  h1 { font-size:18px; margin:0 0 6px; color:#2563eb; }
+  p.sub { font-size:13px; color:#64748b; margin:0 0 20px; line-height:1.5; }
+  label { display:block; font-size:13px; font-weight:500; margin:14px 0 6px; }
+  input, textarea { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:14px; font-family:inherit; }
+  button { margin-top:18px; width:100%; padding:10px; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:14px; font-weight:500; cursor:pointer; }
+  textarea { height:110px; font-family:monospace; font-size:12px; }
+  .err { color:#dc2626; font-size:13px; min-height:18px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🔐 로그인 정보 만들기</h1>
+  <p class="sub">사용할 아이디와 비밀번호를 입력하세요. 이 페이지는 입력값을 어디에도 전송·저장하지 않고, 아래에 <b>암호화된 값</b>만 만들어 줍니다. 그 값만 복사해서 전달하시면 됩니다. (비밀번호 원문은 나오지 않습니다)</p>
+  <label>아이디</label>
+  <input type="text" id="id" autocomplete="off">
+  <label>비밀번호 (8자 이상, 길고 복잡할수록 안전)</label>
+  <input type="password" id="pw" autocomplete="new-password">
+  <label>비밀번호 확인</label>
+  <input type="password" id="pw2" autocomplete="new-password">
+  <button onclick="make()">암호화된 값 만들기</button>
+  <div class="err" id="err"></div>
+  <label>결과 (이 내용을 복사해서 전달)</label>
+  <textarea id="out" readonly placeholder="여기에 결과가 나옵니다"></textarea>
+</div>
+<script>
+const enc = new TextEncoder();
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+async function make() {
+  const err = document.getElementById('err'); err.textContent = '';
+  const id = document.getElementById('id').value.trim();
+  const pw = document.getElementById('pw').value;
+  if (id.length < 3) { err.textContent = '아이디는 3자 이상이어야 합니다.'; return; }
+  if (pw.length < 8) { err.textContent = '비밀번호는 8자 이상이어야 합니다.'; return; }
+  if (pw !== document.getElementById('pw2').value) { err.textContent = '비밀번호 확인이 다릅니다.'; return; }
+  if (!(window.crypto && crypto.subtle)) { err.textContent = 'https 주소에서 열어 주세요.'; return; }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name:'PBKDF2', salt, iterations:150000, hash:'SHA-256' }, key, 256);
+  document.getElementById('out').value = JSON.stringify({ id, salt: b64(salt), hash: b64(bits) });
+}
+</script>
+</body>
+</html>
