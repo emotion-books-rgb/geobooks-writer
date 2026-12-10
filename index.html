@@ -727,7 +727,7 @@ function openDetail(id) {
   const stages = ['기획','집필','편집','디자인','인쇄','출판'];
   document.getElementById('dp-books').innerHTML = books.length
     ? books.map(b=>`<div class="book-item">
-        <div><div class="book-title">${esc(b.title)}</div><div class="book-status">${b.pubDate ? '예정 '+b.pubDate : ''}</div></div>
+        <div><div class="book-title">${esc(b.title)}</div><div class="book-status">${b.editor ? '편집담당 '+esc(b.editor) : '편집담당 미지정'}${b.pubDate ? ' · 예정 '+b.pubDate : ''}</div></div>
         <div>
           <span class="book-stage badge badge-active">${esc(b.stage)}</span>
         </div>
@@ -829,7 +829,7 @@ function renderBooks() {
         </div>
       </div>
       <div class="book-card-author">${authorNames}</div>
-      ${b.editor ? `<div style="font-size:12px;color:var(--text-muted);margin:-8px 0 10px">편집담당: ${esc(b.editor)}</div>` : ''}
+      <div style="font-size:13px;margin:-8px 0 12px;${b.editor ? 'color:var(--text)' : 'color:var(--text-muted)'}"><span style="color:var(--text-muted)">편집담당</span> ${b.editor ? '<b>'+esc(b.editor)+'</b>' : '미지정'}</div>
       <div class="book-card-meta">
         <span class="badge badge-active">${esc(b.stage)}</span>
         <span style="font-size:12px;color:var(--text-muted)">${b.pubDate||''}</span>
