@@ -132,6 +132,15 @@
     /* Contract page */
     .contract-list { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 
+    /* Login */
+    .login-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+    .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 36px 32px; width: 380px; max-width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.06); }
+    .login-card h1 { font-size: 20px; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+    .login-card .login-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; }
+    .login-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 10px; }
+    .login-hint { font-size: 12px; color: var(--text-muted); margin-top: 14px; line-height: 1.5; }
+    .logout-btn { margin: 0 12px 8px; }
+
     /* Schedule page */
     .cal-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
     .cal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
@@ -175,7 +184,30 @@
   </style>
 </head>
 <body>
-<div class="app">
+<!-- 로그인 -->
+<div class="login-screen" id="login-screen">
+  <form class="login-card" onsubmit="submitAuth(event)" autocomplete="on">
+    <h1>📚 지오북스 출판관리</h1>
+    <div class="login-sub" id="login-sub">로그인</div>
+    <div class="form-group">
+      <label>아이디</label>
+      <input type="text" id="auth-id" autocomplete="username" required>
+    </div>
+    <div class="form-group">
+      <label>비밀번호</label>
+      <input type="password" id="auth-pw" autocomplete="current-password" required>
+    </div>
+    <div class="form-group" id="auth-pw2-wrap" style="display:none">
+      <label>비밀번호 확인</label>
+      <input type="password" id="auth-pw2" autocomplete="new-password">
+    </div>
+    <div class="login-error" id="login-error"></div>
+    <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%;justify-content:center">로그인</button>
+    <div class="login-hint" id="login-hint"></div>
+  </form>
+</div>
+
+<div class="app" id="app" style="display:none">
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="logo">
@@ -204,6 +236,7 @@
         통계
       </button>
     </nav>
+    <button class="btn btn-outline logout-btn" onclick="logout()">로그아웃</button>
   </aside>
 
   <!-- Main -->
@@ -1055,11 +1088,82 @@ function deleteMeeting(id) {
   save(); renderSchedule();
 }
 
+// ── 로그인 ────────────────────────────────────────────────
+const AUTH_KEY = 'geobooks_auth';
+const SESSION_KEY = 'geobooks_session';
+const _enc = new TextEncoder();
+function toB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+
+async function hashPw(pw, salt) {
+  const key = await crypto.subtle.importKey('raw', _enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, key, 256);
+  return toB64(bits);
+}
+function getAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { return null; } }
+
+function initAuth() {
+  const auth = getAuth();
+  const setup = !auth;
+  document.getElementById('login-sub').textContent = setup ? '처음 사용하시네요. 관리자 계정을 만들어 주세요.' : '로그인';
+  document.getElementById('auth-pw2-wrap').style.display = setup ? 'block' : 'none';
+  document.getElementById('auth-pw2').required = setup;
+  document.getElementById('auth-pw').autocomplete = setup ? 'new-password' : 'current-password';
+  document.getElementById('auth-submit').textContent = setup ? '계정 만들기' : '로그인';
+  document.getElementById('login-hint').textContent = setup
+    ? '비밀번호는 6자 이상. 이 브라우저에만 저장되며, 잊어버리면 브라우저 데이터를 지워야 초기화됩니다.'
+    : '';
+  let ok = false;
+  try { ok = !!auth && sessionStorage.getItem(SESSION_KEY) === auth.id; } catch (e) {}
+  if (ok) enterApp();
+}
+
+async function submitAuth(e) {
+  e.preventDefault();
+  const err = document.getElementById('login-error');
+  err.textContent = '';
+  const id = document.getElementById('auth-id').value.trim();
+  const pw = document.getElementById('auth-pw').value;
+  if (!(window.crypto && crypto.subtle)) { err.textContent = '이 브라우저에서는 로그인을 사용할 수 없습니다. (https 주소로 접속해 주세요)'; return; }
+  const auth = getAuth();
+  try {
+    if (!auth) {
+      const pw2 = document.getElementById('auth-pw2').value;
+      if (id.length < 3) { err.textContent = '아이디는 3자 이상이어야 합니다.'; return; }
+      if (pw.length < 6) { err.textContent = '비밀번호는 6자 이상이어야 합니다.'; return; }
+      if (pw !== pw2) { err.textContent = '비밀번호가 서로 다릅니다.'; return; }
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const hash = await hashPw(pw, salt);
+      localStorage.setItem(AUTH_KEY, JSON.stringify({ id, salt: toB64(salt), hash }));
+      sessionStorage.setItem(SESSION_KEY, id);
+      enterApp();
+    } else {
+      const hash = await hashPw(pw, fromB64(auth.salt));
+      if (id !== auth.id || hash !== auth.hash) { err.textContent = '아이디 또는 비밀번호가 올바르지 않습니다.'; return; }
+      sessionStorage.setItem(SESSION_KEY, id);
+      enterApp();
+    }
+  } catch (ex) { err.textContent = '오류가 발생했습니다. 다시 시도해 주세요.'; }
+}
+
+function enterApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('auth-pw').value = '';
+  document.getElementById('auth-pw2').value = '';
+  renderAuthors();
+}
+
+function logout() {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  location.reload();
+}
+
 // ── utils ─────────────────────────────────────────────────
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 // ── 초기화 ────────────────────────────────────────────────
-load(); initSample(); initCal(); renderAuthors();
+load(); initSample(); initCal(); initAuth();
 </script>
 </body>
 </html>
