@@ -213,7 +213,7 @@
     </div>
     <div class="login-error" id="login-error"></div>
     <button type="submit" class="btn btn-primary" id="auth-submit" style="width:100%;justify-content:center">로그인</button>
-    <div class="login-hint" id="login-hint"></div>
+    
   </form>
 </div>
 
@@ -1172,32 +1172,32 @@ function deleteMeeting(id) {
 }
 
 // ── 로그인 ────────────────────────────────────────────────
-const AUTH_KEY = 'geobooks_auth';
+// 관리자 계정(암호화된 값). make-login.html 에서 만든 {"id","salt","hash"} 를 여기에 붙여 넣습니다.
+const ADMIN_AUTH = null;
 const SESSION_KEY = 'geobooks_session';
 const _enc = new TextEncoder();
-function toB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
 function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+function toB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
 
 async function hashPw(pw, salt) {
   const key = await crypto.subtle.importKey('raw', _enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, key, 256);
   return toB64(bits);
 }
-function getAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { return null; } }
 
 function initAuth() {
-  const auth = getAuth();
-  const setup = !auth;
-  document.getElementById('login-sub').textContent = setup ? '처음 사용하시네요. 관리자 계정을 만들어 주세요.' : '로그인';
-  document.getElementById('auth-pw2-wrap').style.display = setup ? 'block' : 'none';
-  document.getElementById('auth-pw2').required = setup;
-  document.getElementById('auth-pw').autocomplete = setup ? 'new-password' : 'current-password';
-  document.getElementById('auth-submit').textContent = setup ? '계정 만들기' : '로그인';
-  document.getElementById('login-hint').textContent = setup
-    ? '비밀번호는 6자 이상. 이 브라우저에만 저장되며, 잊어버리면 브라우저 데이터를 지워야 초기화됩니다.'
-    : '';
+  try { localStorage.removeItem('geobooks_auth'); } catch (e) {}  // 예전 방식(계정 만들기)으로 저장된 계정 정리
+  document.getElementById('login-sub').textContent = '관리자 로그인';
+  document.getElementById('auth-pw2-wrap').style.display = 'none';
+  document.getElementById('auth-pw2').required = false;
+  document.getElementById('auth-submit').textContent = '로그인';
+  if (!ADMIN_AUTH) {
+    document.getElementById('login-error').textContent = '관리자 로그인 정보가 아직 설정되지 않았습니다.';
+    document.getElementById('auth-submit').disabled = true;
+    return;
+  }
   let ok = false;
-  try { ok = !!auth && sessionStorage.getItem(SESSION_KEY) === auth.id; } catch (e) {}
+  try { ok = sessionStorage.getItem(SESSION_KEY) === ADMIN_AUTH.hash; } catch (e) {}
   if (ok) enterApp();
 }
 
@@ -1205,27 +1205,15 @@ async function submitAuth(e) {
   e.preventDefault();
   const err = document.getElementById('login-error');
   err.textContent = '';
+  if (!ADMIN_AUTH) return;
+  if (!(window.crypto && crypto.subtle)) { err.textContent = '이 브라우저에서는 로그인을 사용할 수 없습니다. (https 주소로 접속해 주세요)'; return; }
   const id = document.getElementById('auth-id').value.trim();
   const pw = document.getElementById('auth-pw').value;
-  if (!(window.crypto && crypto.subtle)) { err.textContent = '이 브라우저에서는 로그인을 사용할 수 없습니다. (https 주소로 접속해 주세요)'; return; }
-  const auth = getAuth();
   try {
-    if (!auth) {
-      const pw2 = document.getElementById('auth-pw2').value;
-      if (id.length < 3) { err.textContent = '아이디는 3자 이상이어야 합니다.'; return; }
-      if (pw.length < 6) { err.textContent = '비밀번호는 6자 이상이어야 합니다.'; return; }
-      if (pw !== pw2) { err.textContent = '비밀번호가 서로 다릅니다.'; return; }
-      const salt = crypto.getRandomValues(new Uint8Array(16));
-      const hash = await hashPw(pw, salt);
-      localStorage.setItem(AUTH_KEY, JSON.stringify({ id, salt: toB64(salt), hash }));
-      sessionStorage.setItem(SESSION_KEY, id);
-      enterApp();
-    } else {
-      const hash = await hashPw(pw, fromB64(auth.salt));
-      if (id !== auth.id || hash !== auth.hash) { err.textContent = '아이디 또는 비밀번호가 올바르지 않습니다.'; return; }
-      sessionStorage.setItem(SESSION_KEY, id);
-      enterApp();
-    }
+    const hash = await hashPw(pw, fromB64(ADMIN_AUTH.salt));
+    if (id !== ADMIN_AUTH.id || hash !== ADMIN_AUTH.hash) { err.textContent = '아이디 또는 비밀번호가 올바르지 않습니다.'; return; }
+    sessionStorage.setItem(SESSION_KEY, ADMIN_AUTH.hash);
+    enterApp();
   } catch (ex) { err.textContent = '오류가 발생했습니다. 다시 시도해 주세요.'; }
 }
 
