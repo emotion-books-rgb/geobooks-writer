@@ -661,7 +661,7 @@
 const STORAGE_KEY = 'geobooks_data';
 // 구글 Apps Script 웹 앱 주소. 비어 있으면 이 브라우저에만 저장하는 예전 방식으로 동작하고,
 // 주소가 들어 있으면 구글시트에 저장/불러오기 합니다.
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyN-6Y61KTgoIcMSASwFmmMyP_CZybEZiP9KVNwZBubtmj3xVqr6wd8M5Wch4m636EU/exec';
 const SERVER = !!API_URL;
 let data = { authors: [], books: [], meetings: [] };
 
@@ -1182,7 +1182,7 @@ function deleteMeeting(id) {
 
 // ── 로그인 ────────────────────────────────────────────────
 // 관리자 계정(암호화된 값). make-login.html 에서 만든 {"id","salt","hash"} 를 여기에 붙여 넣습니다.
-const ADMIN_AUTH = {"id":"emotion","salt":"Hv9oOXuMPgpPhRZw8dsZSg==","hash":"j655absqwYjRnVTu+qYmEari+s0j/3Jd7k9SihfKuKQ="};
+const ADMIN_AUTH = null;
 const SESSION_KEY = 'geobooks_session';
 const _enc = new TextEncoder();
 function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
